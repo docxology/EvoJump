@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from importlib.metadata import version
 import json
+from math import fsum
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -39,9 +40,14 @@ def main() -> None:
         raise ValueError("Seeded trajectory arrays differ or contain nonfinite values.")
     terminal = paths[:, -1]
     summary = MomentAnalyzer().compute_moments(terminal)
+    count = len(terminal)
+    reference_mean = fsum(terminal) / count
+    reference_variance = fsum(
+        (value - reference_mean) ** 2 for value in terminal
+    ) / (count - 1)
     if summary["variance"] <= 0 or not np.allclose(
         (summary["mean"], summary["variance"]),
-        (terminal.mean(), terminal.var(ddof=1)), atol=tolerance, rtol=0,
+        (reference_mean, reference_variance), atol=tolerance, rtol=0,
     ):
         raise ValueError("The moment analyzer did not reproduce the terminal summary.")
 
