@@ -24,4 +24,9 @@ laser" sweep of phenotypic distributions — see root `README.md`.
 The root `pyproject.toml` declares the package and its dev dependencies
 (including pytest). Build the Sphinx docs with `sphinx-build` against this
 directory (conf.py is the config); test the package with `pytest tests/`.
-The [manuscript directory](manuscript/README.md) contains the current replay and the authored edition. The native source is under `publications/evojump-0.5.2/`.
+## Manuscripts and releases
+
+- Replay the current methods article and its seeded numerical fixture. [Current manuscript](manuscript/README.md)
+- Find the native paper source and build instructions for v0.5.2. [Retained edition](publications/evojump-0.5.2/README.md)
+- Trace the earlier manuscript layout. [Manuscript archive](archive/README.md)
+- Find the versioned deposit, changelog, and current installation route. [Release records](releases/README.md)
