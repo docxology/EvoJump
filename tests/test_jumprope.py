@@ -5,6 +5,8 @@ This module tests the jump-diffusion modeling functionality of the JumpRope modu
 using real data and methods.
 """
 
+from math import exp, factorial, fsum, log, sqrt, tau
+
 import pytest
 import numpy as np
 from pathlib import Path
@@ -452,6 +454,32 @@ class TestJumpRope:
 
 class TestLikelihoodDiscrimination:
     """Log-likelihoods must prefer parameters the data were simulated from."""
+
+    @pytest.mark.parametrize(
+        ("process_type", "diffusion"),
+        [
+            (jumprope.OrnsteinUhlenbeckJump, 0.4),
+            (jumprope.CompoundPoisson, 0.0),
+        ],
+    )
+    @pytest.mark.parametrize("dt", [0.25, 1.5])
+    def test_jump_likelihood_uses_expected_count_over_the_step(self, process_type, diffusion, dt):
+        """Both continuous-time jump rates give a Poisson mean scaled by dt."""
+        params = jumprope.ModelParameters(
+            diffusion=diffusion, jump_intensity=1.6, jump_mean=0.7, jump_std=0.15
+        )
+        observed = 0.6
+        count_mean = params.jump_intensity * dt
+        components = []
+        for count in range(21):
+            variance = diffusion**2 * dt + count * params.jump_std**2
+            if variance > 0:
+                weight = exp(-count_mean) * count_mean**count / factorial(count)
+                deviation = observed - count * params.jump_mean
+                density = exp(-deviation**2 / (2 * variance)) / sqrt(tau * variance)
+                components.append(weight * density)
+        actual = process_type(params).log_likelihood(np.array([0.0, observed]), dt)
+        assert actual == pytest.approx(log(fsum(components)), abs=1e-12)
 
     def test_gjd_log_likelihood_prefers_true_parameters(self):
         """GJD one-jump component must include drift/diffusion (Gaussian
