@@ -136,7 +136,8 @@ class OrnsteinUhlenbeckJump(StochasticProcess):
         """Compute exact one-step log-likelihood for OU + compound Poisson jumps.
 
         The one-step transition density is the full Poisson mixture over jump
-        counts k = 0..k_max: the continuous part contributes a Gaussian
+        counts k = 0..k_max with mean ``jump_intensity * dt``: the continuous part
+        contributes a Gaussian
         increment around the OU mean, and k Gaussian jumps are added on top
         (N(k*jump_mean, k*jump_std^2)). All mixture components are summed in
         log space for numerical stability. The mixture is truncated at k_max
@@ -145,7 +146,7 @@ class OrnsteinUhlenbeckJump(StochasticProcess):
         if len(data) < 2:
             return 0.0
 
-        lam = max(self.parameters.jump_intensity, 0.0)
+        lam = max(self.parameters.jump_intensity, 0.0) * dt
         k_max = 20
         ks = np.arange(k_max + 1)
         if lam > 0:
@@ -404,12 +405,12 @@ class CompoundPoisson(StochasticProcess):
 
         Per-step increments follow a Poisson-Gaussian mixture (Skellam-like
         continuous limit): sum the Poisson-weighted Gaussian mixture over jump
-        counts 0..k_max in log space.
+        counts 0..k_max in log space, with mean ``jump_intensity * dt``.
         """
         if len(data) < 2:
             return 0.0
 
-        lam = max(self.parameters.jump_intensity, 0.0)
+        lam = max(self.parameters.jump_intensity, 0.0) * dt
         k_max = 20
         # Precompute log poisson pmf for k = 0..k_max
         ks = np.arange(k_max + 1)
