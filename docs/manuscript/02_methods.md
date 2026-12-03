@@ -9,5 +9,6 @@ The replay compares every simulator value with that independent formula.
 The seeded run turns on diffusion and jumps for a finite ensemble.
 Two generators start from the same seed so the full resulting arrays can
 be compared. The package's moment analyzer receives the final
-cross-section. Its mean and sample variance are checked directly
-against the corresponding reductions of the sampled values.
+cross-section. The replay computes a separate reference using
+`math.fsum` for the mean and the sum of squared deviations. Dividing
+that sum by one less than the path count gives the sample variance.
