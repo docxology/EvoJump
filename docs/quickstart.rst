@@ -22,7 +22,7 @@ Here's how to analyze developmental trajectories in just 5 minutes:
    })
 
    # Step 2: Create DataCore instance
-   data_core = ej.DataCore.load_from_csv(pd.io.common.StringIO(data.to_csv()),
+   data_core = ej.DataCore.load_from_csv(pd.io.common.StringIO(data.to_csv(index=False)),
                                         time_column='time')
 
    # Step 3: Fit stochastic model
@@ -41,7 +41,9 @@ Here's how to analyze developmental trajectories in just 5 minutes:
    fig = visualizer.plot_trajectories(model, interactive=False)
    fig.savefig('developmental_trajectories.png')
 
-That's it! You now have a complete analysis of your developmental data.
+At each time point the fit averages the selected phenotype columns for each
+observation, then averages those observation means. All 20 individuals
+contribute to each time point in this example.
 
 Complete Workflow Example
 -------------------------
