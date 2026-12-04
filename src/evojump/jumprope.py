@@ -845,8 +845,8 @@ class JumpRope:
                 if t in ts.data[ts.time_column].values:
                     row = ts.data[ts.data[ts.time_column] == t]
                     if not row.empty:
-                        # Average across all phenotype columns for now
-                        avg_phenotype = row[ts.phenotype_columns].mean(axis=1).iloc[0]
+                        # Give each observation equal weight at this time point.
+                        avg_phenotype = row[ts.phenotype_columns].mean(axis=1).mean()
                         phenotype_data.append(avg_phenotype)
 
             if len(phenotype_data) >= 2:

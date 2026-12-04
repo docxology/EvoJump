@@ -126,7 +126,7 @@ data = pd.DataFrame({
 
 # Create DataCore instance (from the DataFrame above; load_from_csv also
 # accepts a file path or an open file object)
-data_core = ej.DataCore.load_from_csv(pd.io.common.StringIO(data.to_csv()),
+data_core = ej.DataCore.load_from_csv(pd.io.common.StringIO(data.to_csv(index=False)),
                                      time_column='time')
 
 # Fit jump-diffusion model

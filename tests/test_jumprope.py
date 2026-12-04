@@ -250,6 +250,19 @@ class TestJumpRope:
         assert model.fitted_parameters.equilibrium > 0
         assert model.fitted_parameters.reversion_speed > 0
 
+    def test_fit_repeated_observations(self):
+        import pandas as pd
+
+        frame = pd.DataFrame({
+            "time": [0, 0, 1, 1, 2, 2],
+            "phenotype": [0, 2, 1, 5, 2, 8],
+        })
+        for observations in (frame, frame.iloc[::-1]):
+            series = datacore.TimeSeriesData(observations, "time", ["phenotype"])
+            fit = jumprope.JumpRope.fit(datacore.DataCore([series]), model_type="compound-poisson")
+            # Time-point means are 1, 3, 5, independent of row order.
+            assert fit.fitted_parameters.jump_mean == pytest.approx(2.0)
+
     def test_fit_model_ornstein_uhlenbeck(self):
         """Test fitting Ornstein-Uhlenbeck model."""
         data_core = self.create_test_data_core()
