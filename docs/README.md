@@ -27,6 +27,6 @@ directory (conf.py is the config); test the package with `pytest tests/`.
 ## Manuscripts and releases
 
 - Replay the current methods article and its seeded numerical fixture. [Current manuscript](manuscript/README.md)
-- Find the native paper source and build instructions for v0.5.2. [Retained edition](publications/evojump-0.5.2/README.md)
+- Find retained editions, native build instructions, and the versioned deposit. [Publication index](publications/README.md)
 - Trace the earlier manuscript layout. [Manuscript archive](archive/README.md)
 - Find the versioned deposit, changelog, and current installation route. [Release records](releases/README.md)
