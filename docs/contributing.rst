@@ -10,7 +10,6 @@ Getting Started
   * Python 3.11 through 3.14 development environment
   * Git version control system
   * Familiarity with scientific Python ecosystem
-  * Understanding of evolutionary biology concepts (helpful but not required)
 
 **Development Setup**
 
@@ -28,11 +27,14 @@ Getting Started
       # Create virtual environment
       python -m venv evojump_dev
       source evojump_dev/bin/activate  # Linux/macOS
-      # or
-      evojump_dev\Scripts\activate     # Windows
+      python -m pip install -e ".[dev]"
 
-      # Install in development mode
-      pip install -e ".[dev]"
+   On Windows PowerShell, activate the environment and install the same extra.
+
+   .. code-block:: powershell
+
+      .\evojump_dev\Scripts\Activate.ps1
+      python -m pip install -e ".[dev]"
 
 3. **Verify Setup**
 
@@ -47,13 +49,8 @@ Development Workflow
 
 **Branch Strategy**
 
-* **main**: Stable release branch (the only branch in the repository)
-* **feature/***: Feature development branches
-* **bugfix/***: Bug fix branches
-* **hotfix/***: Critical bug fix branches
-
-There is no ``develop`` branch: create feature/bugfix/hotfix branches from
-``main`` and open pull requests back against ``main``.
+Base a topic branch on ``main`` and open a pull request against ``main``.
+Use a descriptive name such as ``feature/...`` or ``bugfix/...``.
 
 **Creating Feature Branches**
 
@@ -97,103 +94,39 @@ Follow PEP 8 and project-specific conventions:
 .. code-block:: python
 
    # Good naming
-   def calculate_evolutionary_rate(population_data, time_points):
-       EVOLUTIONARY_CONSTANT = 0.01
-       rate = EVOLUTIONARY_CONSTANT * len(population_data)
-       return rate
+   def time_span(time_points):
+       return time_points[-1] - time_points[0]
 
    # Avoid
-   def calc(x, y):
-       c = 0.01
-       return c * len(x)
+   def calc(x):
+       return x[-1] - x[0]
 
 **Documentation**
   * Use Google/NumPy style docstrings
   * Include parameter and return value documentation
-  * Add examples for complex functions
-
-.. code-block:: python
-
-   def analyze_developmental_trajectory(data, model_type='jump-diffusion'):
-       """Analyze developmental trajectory using stochastic modeling.
-
-       This function performs comprehensive analysis of developmental
-       trajectories using jump-diffusion stochastic processes.
-
-       Parameters
-       ----------
-       data : DataCore
-           Input developmental data
-       model_type : str, optional
-           Type of stochastic model ('jump-diffusion', 'ornstein-uhlenbeck')
-
-       Returns
-       -------
-       dict
-           Dictionary containing analysis results including:
-           - model_parameters: Fitted model parameters
-           - trajectories: Generated sample trajectories
-           - cross_sections: Cross-sectional analysis results
-
-       Examples
-       --------
-       >>> data = ej.DataCore.load_from_csv('developmental_data.csv')
-       >>> results = analyze_developmental_trajectory(data)
-       >>> print(f"Model fit: {results['model_parameters']['equilibrium']:.3f}")
-       """
-       pass
+  * Add examples for complex functions. Use the signatures in
+    :doc:`api_reference` and check examples against the implementation and
+    tests.
 
 **Testing Requirements**
 
 **Test-Driven Development**
-  * Write tests before implementing features
-  * Keep coverage above the enforced 95% floor (``coverage report
-    --fail-under=95`` over ``src/evojump`` via direct ``coverage run``)
-  * Use real data in tests (no mocks)
-  * Test both success and failure cases
+  * Write tests before implementing features.
+  * Run the actual numerical code on fixtures with known expected behavior.
+    Small deterministic or seeded synthetic inputs are suitable for tests.
+  * Test both success and failure cases.
 
-.. code-block:: python
-
-   def test_analyze_developmental_trajectory():
-       """Test developmental trajectory analysis."""
-       # Create test data
-       test_data = create_synthetic_developmental_data()
-
-       # Test successful analysis
-       result = analyze_developmental_trajectory(test_data)
-       assert 'model_parameters' in result
-       assert 'trajectories' in result
-       assert result['model_parameters']['equilibrium'] > 0
-
-       # Test error handling
-       with pytest.raises(ValueError):
-           analyze_developmental_trajectory(None)
-
-**Test Data Creation**
-  Create realistic synthetic data for testing:
-
-.. code-block:: python
-
-   def create_synthetic_developmental_data():
-       """Create synthetic developmental data for testing."""
-       np.random.seed(42)
-
-       # Generate realistic developmental pattern
-       time_points = np.linspace(0, 20, 21)
-       base_pattern = 10 + 5 * np.sin(time_points * 0.3) + time_points * 0.2
-       noise = np.random.normal(0, 1, len(time_points))
-
-       data = pd.DataFrame({
-           'time': time_points,
-           'phenotype': base_pattern + noise
-       })
-
-       return ej.DataCore.load_from_csv(
-           pd.io.common.StringIO(data.to_csv()),
-           time_column='time'
-       )
+For examples of numerical assertions, see
+``TestReproducibility.test_same_seed_trajectories_identical`` in
+``tests/test_jumprope.py``, which compares arrays produced with the same seed,
+and ``TestJumpRope.test_compute_cross_sections`` in the same file, which checks
+the resulting sample vector.
 
 **Running Tests**
+
+The tracked ``tests`` workflow runs on pull requests and pushes to ``main``.
+It installs the ``test`` extra and tests Python 3.11 and 3.12 on Ubuntu.
+The coverage gate runs Coverage.py directly over ``src/evojump``.
 
 .. code-block:: bash
 
@@ -201,7 +134,7 @@ Follow PEP 8 and project-specific conventions:
    pytest
 
    # Run with the 95% coverage gate
-   coverage run --source=src/evojump -m pytest tests/ -q
+   MPLBACKEND=Agg coverage run --source=src/evojump -m pytest tests/ -q
    coverage report --fail-under=95
 
    # Run specific test file
@@ -211,6 +144,8 @@ Follow PEP 8 and project-specific conventions:
    pytest -v
 
 **Code Quality Tools**
+
+The ``dev`` extra supplies these tools for local checks.
 
 **Linting**
   * Use flake8 for code style checking
@@ -243,10 +178,10 @@ Follow PEP 8 and project-specific conventions:
 .. code-block:: bash
 
    # Build documentation
-   sphinx-build docs/ docs/_build/html
+   sphinx-build -b html docs/ docs/_build/html
 
    # Check documentation links
-   sphinx-build docs/ docs/_build/html -b linkcheck
+   sphinx-build -b linkcheck docs/ docs/_build/linkcheck
 
 Contributing Process
 --------------------
@@ -279,11 +214,10 @@ Contributing Process
 **5. Code Review**
   * Address reviewer feedback
   * Update code as needed
-  * Ensure CI/CD passes
+  * Check the pull request’s ``tests`` workflow result
 
 **6. Merge**
-  * Maintainers will merge approved pull requests
-  * Delete your feature branch after merge
+  * Resolve review and test failures before requesting a merge
 
 Pull Request Guidelines
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -305,33 +239,6 @@ Pull Request Guidelines
   * Include motivation and context
   * Reference related issues
   * Document breaking changes
-
-.. code-block::
-
-   ## Description
-
-   This PR adds comprehensive Bayesian analysis methods to the AnalyticsEngine,
-   including posterior sampling, credible interval calculation, and model
-   comparison using BIC and AIC criteria.
-
-   ## Motivation
-
-   Users need advanced statistical inference capabilities for analyzing
-   developmental data with uncertainty quantification.
-
-   ## Changes
-
-   - Added `bayesian_analysis()` method to AnalyticsEngine
-   - Implemented `BayesianResult` dataclass
-   - Added model comparison utilities
-   - Updated documentation and examples
-
-   ## Testing
-
-   - Added comprehensive test suite for Bayesian methods
-   - All existing tests still pass
-   - Test coverage meets the enforced 95% floor
-     (``coverage report --fail-under=95`` over src/evojump)
 
 **Code Changes**
   * Keep PRs focused and atomic
@@ -428,7 +335,7 @@ Development Best Practices
   * Version APIs appropriately
 
 **Testing Best Practices**
-  * Test with real biological data when possible
+  * Use fixtures with known expected outputs and record seeds where useful
   * Include edge cases and error conditions
   * Test integration between modules
   * Use descriptive test names
@@ -451,7 +358,7 @@ Code Review Process
 **Author Responsibilities**
   * Address all reviewer comments
   * Update code as requested
-  * Ensure CI/CD passes
+  * Check the pull request’s ``tests`` workflow result
   * Keep PR updated with ``main``
 
 **Review Checklist**
@@ -464,10 +371,8 @@ Code Review Process
   * [ ] Error handling is robust
 
 **Merging Guidelines**
-  * PRs must have at least one approval
-  * All CI/CD checks must pass
-  * No merge conflicts with target branch
-  * Maintainers have final merge authority
+  * Request review once tests pass and feedback has been addressed
+  * Resolve merge conflicts with ``main``
 
 Community Guidelines
 --------------------
@@ -502,32 +407,6 @@ Community Guidelines
   * Write comprehensive tests
   * Keep documentation current
 
-Recognition and Rewards
------------------------
-
-**Contributor Recognition**
-  * Special recognition for major contributions
-  * Feature naming opportunities for significant contributions
-  * Conference presentation opportunities
-
-**Hall of Fame**
-  * Contributors with 10+ merged PRs
-  * Maintainers and core developers
-  * Early adopters and supporters
-  * Community leaders and advocates
-
-**Contribution Badges**
-  * Bug Hunter: 5+ bug reports
-  * Code Contributor: 3+ merged PRs
-  * Documentation Hero: 5+ documentation improvements
-  * Test Master: 10+ new tests added
-
-**Special Roles**
-  * **Core Developer**: Full write access to repository
-  * **Maintainer**: Code review and merge authority
-  * **Community Manager**: User support and outreach
-  * **Documentation Lead**: Documentation maintenance
-
 Getting Help
 ------------
 
@@ -543,27 +422,7 @@ Getting Help
   * Reference related issues/PRs
 
 **Community Support**
-  * GitHub issues (``https://github.com/docxology/EvoJump/issues``) for
-    questions and help
-  * Stack Overflow with "evojump" tag
-  * Scientific Python community resources
-  * Domain-specific forums and mailing lists
-
-**Mentorship Program**
-  * Pair new contributors with experienced developers
-  * Provide guidance on contribution process
-  * Help with technical challenges
-  * Regular check-ins and feedback
-
-Success Stories
----------------
-
-**Example Contributions**
-
-*"Implemented robust statistical methods for handling outliers in developmental data analysis."*
-
-*"Created comprehensive documentation with tutorials and examples, helping new users get started quickly."*
-
-*"Fixed memory leak in animation generation, preventing crashes during long-running analyses."*
+  * Use `GitHub issues <https://github.com/docxology/EvoJump/issues>`_ to
+    ask a project question or report a problem.
 
 Your contributions help make EvoJump better for everyone! Thank you for being part of the community. 🎉
