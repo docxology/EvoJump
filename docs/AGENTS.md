@@ -14,14 +14,16 @@
 - Factual claims added here must trace to `src/`, `tests/`, `pyproject.toml`,
   or existing docs. If unverifiable, write "Not documented in repo — needs
   owner input" instead of inventing content.
-- Model-type and method claims: `JumpRope.fit` accepts seven model types
-  (`jump-diffusion` default, `ornstein-uhlenbeck`, `geometric-jump-diffusion`,
-  `compound-poisson`, `fractional-brownian`, `cir`, `levy`) — see
-  `src/evojump/jumprope.py` `fit()`. Verify method existence in
-  `src/evojump/analytics_engine.py` (e.g. `shortest_path_analysis`,
-  BOCPD change-point detection) before documenting.
-- Test invocation under load: `.venv/bin/python -m pytest tests/` — do not
-  route through `uv run` (stalls under heavy machine load; observed during
-  the 2026-08-30 audit pass).
-- Known stale-spot: `src/evojump/jumprope.py` `fit()` docstring lists only
-  three model types while the implementation accepts seven — trust the code.
+- The [CLI parser](../src/evojump/cli.py) accepts seven `--model-type`
+  choices for `analyze` and `fit`: `jump-diffusion` (default),
+  `ornstein-uhlenbeck`, `geometric-jump-diffusion`, `compound-poisson`,
+  `fractional-brownian`, `cir`, and `levy`. In Python,
+  [`JumpRope.fit()`](../src/evojump/jumprope.py) uses `jump-diffusion` by
+  default and routes unmatched model strings through the same default
+  branch. The method docstring names three choices. Check the
+  implementation for the full dispatch and use the [API guide](api/README.md)
+  to find the package interfaces.
+- Check method availability in the [analytics source](../src/evojump/analytics_engine.py)
+  before documenting it.
+- For local tests, use `.venv/bin/python -m pytest tests/` from the repository
+  root. See the [contributor guide](contributing.rst) for the coverage gate.
