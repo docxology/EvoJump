@@ -13,7 +13,8 @@ laser" sweep of phenotypic distributions — see root `README.md`.
 | `index.rst` | Landing page and toctree |
 | `installation.rst`, `quickstart.rst` | Getting started |
 | `examples.rst`, `advanced_usage.rst`, `advanced_methods.rst` | Usage guides |
-| `api_reference.rst` | API reference |
+| [API guide](api/README.md) | Package interfaces, source links, and Sphinx reference |
+| [`api_reference.rst`](api_reference.rst) | Detailed Sphinx API reference |
 | `architecture.rst` | System architecture |
 | `troubleshooting.rst` | Troubleshooting |
 | `contributing.rst`, `changelog.rst` | Contribution and change notes |
