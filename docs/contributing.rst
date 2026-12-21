@@ -33,6 +33,7 @@ Getting Started
 
    .. code-block:: powershell
 
+      python -m venv evojump_dev
       .\evojump_dev\Scripts\Activate.ps1
       python -m pip install -e ".[dev]"
 
@@ -112,8 +113,8 @@ Follow PEP 8 and project-specific conventions:
 
 **Test-Driven Development**
   * Write tests before implementing features.
-  * Run the actual numerical code on fixtures with known expected behavior.
-    Small deterministic or seeded synthetic inputs are suitable for tests.
+  * Exercise the actual implementation with real data or deterministic
+    synthetic fixtures. Follow the root AGENTS.md no-mocks policy.
   * Test both success and failure cases.
 
 For examples of numerical assertions, see
