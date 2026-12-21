@@ -144,7 +144,7 @@ Core Technologies
 ~~~~~~~~~~~~~~~~~
 
 **Programming Language**
-  * Python 3.9+ (primary implementation; ``requires-python >=3.9,<3.15``)
+  * Python 3.11 through 3.14 (``requires-python >=3.11,<3.15``)
   * Type hints throughout the codebase
   * Synchronous API: no ``async``/``await``/``asyncio`` usage anywhere in
     ``src/evojump``
@@ -410,7 +410,7 @@ Testing Architecture
   * Automated test execution on every push to ``main`` and every pull request
   * Code coverage reporting with a 95% gate (``coverage report
     --fail-under=95`` over ``src/evojump``)
-  * Single platform (``ubuntu-latest``) across Python 3.9-3.12
+  * Python 3.11 and 3.12 on ``ubuntu-latest``
 
 Deployment Architecture
 ~~~~~~~~~~~~~~~~~~~~~~~
