@@ -516,7 +516,8 @@ Version Compatibility
 ---------------------
 
 **Python Versions**
-  * Requires Python 3.9+ (``requires-python >=3.9,<3.15``; CI runs 3.9-3.12)
+  * Requires Python 3.11 through 3.14 (``requires-python >=3.11,<3.15``).
+  * GitHub CI tests Python 3.11 and 3.12 on Ubuntu.
 
 **Dependency Versions**
   * Minimum versions (``pyproject.toml``): NumPy >= 1.21.0, SciPy >= 1.7.0,
