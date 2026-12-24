@@ -95,6 +95,31 @@ def _aligned_series_and_times(frame: pd.DataFrame, value_col: str,
     return values, times
 
 
+def _require_uniform_time(times: Optional[np.ndarray], time_col: str,
+                          method: str) -> None:
+    """Raise if numeric timestamps are not evenly spaced.
+
+    Seasonal decomposition and ARIMA forecasting treat successive
+    observations as one unit apart. They are therefore only valid for
+    uniformly sampled data; when the declared time column is numeric and
+    unevenly spaced we fail loudly rather than silently analysing row order.
+    Non-numeric time labels are left to the caller's ordinal convention.
+    """
+    if times is None or len(times) < 3:
+        return
+    try:
+        numeric = np.asarray(times, dtype=float)
+    except (TypeError, ValueError):
+        return
+    diffs = np.diff(numeric)
+    spacing = diffs[0]
+    if spacing <= 0 or not np.allclose(diffs, spacing, rtol=1e-6, atol=1e-9):
+        raise ValueError(
+            f"{method} requires evenly spaced observations; time column "
+            f"'{time_col}' is not uniformly sampled"
+        )
+
+
 @dataclass
 class TimeSeriesResult:
     """Container for time series analysis results."""
@@ -128,6 +153,11 @@ class TimeSeriesAnalyzer:
         """
         Analyze trends in time series data.
 
+        The regression x-axis is the declared ``time_column`` (dropping a
+        missing value and its timestamp together), never the row position.
+        Slopes and polynomial coefficients are therefore expressed per time
+        unit and remain correct for irregularly sampled or gappy series.
+
         Parameters:
             method: Trend analysis method
 
@@ -137,7 +167,8 @@ class TimeSeriesAnalyzer:
         results = {}
 
         for col in self.phenotype_columns:
-            series_data = self.data[col].dropna()
+            series_data, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
 
             # Ensure numeric data
             if not pd.api.types.is_numeric_dtype(series_data):
@@ -152,11 +183,23 @@ class TimeSeriesAnalyzer:
                     f"Column {col} is complex-valued; trend analysis requires real values"
                 )
 
+            if times is not None:
+                try:
+                    time_numeric = np.asarray(times, dtype=float)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Time column '{self.time_column}' must be numeric for "
+                        "trend analysis; slopes are reported per time unit"
+                    ) from exc
+            else:
+                time_numeric = np.arange(len(series_data), dtype=float)
+
+            values = series_data.to_numpy(dtype=float)
+
             if method == 'linear':
                 # Linear regression
-                time_numeric = np.arange(len(series_data))
                 slope, intercept, r_value, p_value, std_err = stats.linregress(
-                    time_numeric, series_data.values
+                    time_numeric, values
                 )
 
                 results[col] = {
@@ -170,14 +213,13 @@ class TimeSeriesAnalyzer:
 
             elif method == 'polynomial':
                 # Polynomial fitting
-                time_numeric = np.arange(len(series_data))
-                coeffs = np.polyfit(time_numeric, series_data.values, 2)
+                coeffs = np.polyfit(time_numeric, values, 2)
                 poly_fit = np.poly1d(coeffs)
 
                 # Compute R-squared
                 y_pred = poly_fit(time_numeric)
-                ss_res = np.sum((series_data.values - y_pred)**2)
-                ss_tot = np.sum((series_data.values - np.mean(series_data.values))**2)
+                ss_res = np.sum((values - y_pred)**2)
+                ss_tot = np.sum((values - np.mean(values))**2)
                 r_squared = 1 - (ss_res / ss_tot) if ss_tot > 0 else 0
 
                 results[col] = {
@@ -202,12 +244,16 @@ class TimeSeriesAnalyzer:
         results = {}
 
         for col in self.phenotype_columns:
-            series_data = self.data[col].dropna()
+            series_data, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
 
             # Ensure numeric data
             if not pd.api.types.is_numeric_dtype(series_data):
                 logger.warning(f"Skipping non-numeric column in seasonality: {col}")
                 continue
+
+            # Seasonal decomposition assumes one observation per unit step.
+            _require_uniform_time(times, self.time_column, "detect_seasonality")
 
             # Resolve the period per column: a user-supplied period applies
             # to every column, but auto-detection must never reuse the
@@ -353,11 +399,19 @@ class TimeSeriesAnalyzer:
         forecasts = {}
 
         for col in self.phenotype_columns:
-            series_data = self.data[col].dropna()
+            series_data, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
+
+            # ARIMA / smoothing treat one observation as one time step.
+            _require_uniform_time(times, self.time_column, "forecast")
 
             if len(series_data) < 10:
                 forecasts[col] = np.full(forecast_steps, np.nan)
                 continue
+
+            # Give the model a consecutive integer index regardless of rows
+            # dropped above.
+            series_data = series_data.reset_index(drop=True)
 
             try:
                 if method == 'arima':

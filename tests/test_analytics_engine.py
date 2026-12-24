@@ -47,6 +47,48 @@ class TestTimeSeriesAnalyzer:
         assert trends['phenotype1']['degree'] == 2
         assert len(trends['phenotype1']['coefficients']) == 3
 
+    def test_analyze_trends_uses_time_column_not_row_index(self):
+        """Irregular timestamps: slope must be per time unit (y = 2 * time)."""
+        data = pd.DataFrame({
+            'time': [0.0, 1.0, 4.0, 9.0],
+            'phenotype1': [0.0, 2.0, 8.0, 18.0],
+        })
+        trends = analytics_engine.TimeSeriesAnalyzer(data, 'time').analyze_trends('linear')
+        assert trends['phenotype1']['slope'] == pytest.approx(2.0)
+
+    def test_analyze_trends_interior_nan_does_not_shift_fit(self):
+        """A missing value and its timestamp are dropped together, so the
+        remaining (t, y) pairs still lie on y = 2 * time."""
+        data = pd.DataFrame({
+            'time': [0.0, 1.0, 2.0, 3.0, 4.0],
+            'phenotype1': [0.0, np.nan, 4.0, 6.0, 8.0],
+        })
+        trends = analytics_engine.TimeSeriesAnalyzer(data, 'time').analyze_trends('linear')
+        assert trends['phenotype1']['slope'] == pytest.approx(2.0)
+        assert trends['phenotype1']['intercept'] == pytest.approx(0.0, abs=1e-9)
+
+    def test_analyze_trends_polynomial_uses_time_column(self):
+        data = pd.DataFrame({
+            'time': [0.0, 1.0, 4.0, 9.0],
+            'phenotype1': [0.0, 1.0, 16.0, 81.0],
+        })
+        trends = analytics_engine.TimeSeriesAnalyzer(data, 'time').analyze_trends('polynomial')
+        assert trends['phenotype1']['r_squared'] == pytest.approx(1.0)
+        assert trends['phenotype1']['coefficients'][0] == pytest.approx(1.0, abs=1e-6)
+
+    def test_seasonality_rejects_irregular_time_grid(self):
+        t = np.cumsum([0.0, 1.0, 1.0, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+        data = pd.DataFrame({'time': t, 's': np.sin(t)})
+        with pytest.raises(ValueError, match="evenly spaced"):
+            analytics_engine.TimeSeriesAnalyzer(data, 'time').detect_seasonality(period=4)
+
+    def test_forecast_rejects_irregular_time_grid(self):
+        t = np.cumsum([0.0] + [1.0] * 9 + [4.0, 1.0])
+        data = pd.DataFrame({'time': t, 's': np.arange(12.0)})
+        with pytest.raises(ValueError, match="evenly spaced"):
+            analytics_engine.TimeSeriesAnalyzer(data, 'time').forecast(
+                forecast_steps=2, method='exponential_smoothing')
+
     def test_detect_seasonality(self):
         """Test seasonality detection."""
         # Create seasonal data

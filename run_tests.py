@@ -4,10 +4,14 @@
 Delegates entirely to pytest (discovery, selection, reporting); this wrapper
 only chooses a sensible default invocation and surfaces pass/fail + exit code.
 The canonical direct command is:
-    MPLBACKEND=Agg .venv/bin/python -m pytest tests/ -q --no-cov -p no:cacheprovider
+    MPLBACKEND=Agg python -m pytest tests/ -q --no-cov -p no:cacheprovider
 
 Coverage gate: direct `coverage run` + `coverage report --fail-under` over
 src/evojump (pytest-cov args crash on numpy>=2.5 — see the pyproject note).
+
+The current interpreter (`sys.executable`) is used for both pytest and
+`-m coverage`, so the wrapper works from any activated virtual environment on
+POSIX or Windows without hardcoded `.venv/bin` paths.
 
 Usage:
     python run_tests.py [--quick] [--coverage] [pytest args...]
@@ -21,7 +25,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_FAIL_UNDER = 95  # coverage report gate over src/evojump (see pyproject note)
 # Direct coverage (not pytest-cov args): see the pyproject note on numpy >= 2.5.
-COVERAGE_RUN = [".venv/bin/coverage", "run", "--source=src/evojump"]
+COVERAGE_RUN = [sys.executable, "-m", "coverage", "run", "--source=src/evojump"]
 
 
 def build_cmds(argv: list[str]) -> list[list[str]]:
@@ -39,12 +43,14 @@ def build_cmds(argv: list[str]) -> list[list[str]]:
     if coverage:
         run_cmd = COVERAGE_RUN + ["-m", "pytest", "tests/"] + args
         report_cmd = [
-            ".venv/bin/coverage",
+            sys.executable,
+            "-m",
+            "coverage",
             "report",
             f"--fail-under={DEFAULT_FAIL_UNDER}",
         ]
         return [run_cmd, report_cmd]
-    cmd = [str(PROJECT_ROOT / ".venv/bin/python"), "-m", "pytest", "tests/"]
+    cmd = [sys.executable, "-m", "pytest", "tests/"]
     if "--no-cov" not in args and not any(a.startswith("--cov") for a in args):
         # pyproject addopts no longer inject --cov*; keep plain runs fast anyway.
         args.insert(0, "--no-cov")

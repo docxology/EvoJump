@@ -27,14 +27,19 @@ source evojump_env/bin/activate  # On Windows: evojump_env\Scripts\activate
 pip install -e ".[dev]"
 ```
 
+On Windows PowerShell activate the same environment with
+`.\evojump_env\Scripts\Activate.ps1`. Once activated, `python` resolves to the
+virtualenv on every platform, so the verification commands below are identical
+on POSIX and Windows.
+
 3. **Verify your setup**:
 ```bash
 # Run all tests
-.venv/bin/python -m pytest tests/ -q --no-cov
+python -m pytest tests/ -q --no-cov
 
 # Run with the 95% coverage gate (direct coverage run, not pytest-cov)
-MPLBACKEND=Agg .venv/bin/coverage run --source=src/evojump -m pytest tests/ -q
-.venv/bin/coverage report --fail-under=95
+MPLBACKEND=Agg python -m coverage run --source=src/evojump -m pytest tests/ -q
+python -m coverage report --fail-under=95
 ```
 
 ## Development Workflow
@@ -46,7 +51,7 @@ EvoJump follows strict test-driven development practices:
 1. **Write tests first**: Before implementing new features, write comprehensive tests
 2. **Use real data**: All tests must use real biological or synthetic data (no mocks)
 3. **Maintain coverage**: Meet the 95% floor via `coverage report --fail-under=95` over `src/evojump` (direct `coverage run`, not pytest-cov — see pyproject note)
-4. **Run tests frequently**: Use `.venv/bin/python -m pytest tests/ -q --no-cov` for rapid feedback
+4. **Run tests frequently**: Use `python -m pytest tests/ -q --no-cov` for rapid feedback
 
 ### Code Quality Standards
 
@@ -168,7 +173,7 @@ When submitting a pull request:
 
 1. **Ensure all tests pass**:
 ```bash
-.venv/bin/python -m pytest tests/
+python -m pytest tests/
 ```
 
 2. **Verify code quality**:
@@ -301,20 +306,20 @@ class TestFeatureName:
 
 ```bash
 # Quick test run (no coverage, fast feedback)
-.venv/bin/python -m pytest tests/ -q --no-cov
+python -m pytest tests/ -q --no-cov
 
 # Full test run with the 95% coverage gate (direct coverage run, not pytest-cov)
-MPLBACKEND=Agg .venv/bin/coverage run --source=src/evojump -m pytest tests/ -q
-.venv/bin/coverage report --fail-under=95
+MPLBACKEND=Agg python -m coverage run --source=src/evojump -m pytest tests/ -q
+python -m coverage report --fail-under=95
 
 # Or via the thin wrapper (applies its --quick/--coverage conveniences, then forwards to pytest)
 python run_tests.py --quick
 
 # Specific test file
-.venv/bin/python -m pytest tests/test_datacore.py -v
+python -m pytest tests/test_datacore.py -v
 
 # Specific test method
-.venv/bin/python -m pytest tests/test_jumprope.py::TestJumpRope::test_fit_model_jump_diffusion -v
+python -m pytest tests/test_jumprope.py::TestJumpRope::test_fit_model_jump_diffusion -v
 ```
 
 ## Release Process

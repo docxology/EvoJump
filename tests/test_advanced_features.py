@@ -171,6 +171,61 @@ class TestFractionalBrownianMotion:
         assert ll_truth > ll_tiny
         assert ll_truth > ll_huge
 
+    def test_fbm_log_likelihood_uses_increment_covariance(self):
+        """The likelihood must use the fBM increment covariance whose
+        diagonal is constant (diffusion**2 * dt**(2H)), not the level
+        covariance whose diagonal grows with t."""
+        hurst = 0.7
+        dt = 0.1
+        n = 10
+        rng = np.random.default_rng(0)
+        increments = rng.normal(size=n)
+        data = np.concatenate([[0.0], np.cumsum(increments)])
+
+        starts = np.arange(n) * dt
+        ends = starts + dt
+        cov = 0.5 * (
+            np.abs(ends[:, None] - starts[None, :]) ** (2 * hurst)
+            + np.abs(starts[:, None] - ends[None, :]) ** (2 * hurst)
+            - np.abs(ends[:, None] - ends[None, :]) ** (2 * hurst)
+            - np.abs(starts[:, None] - starts[None, :]) ** (2 * hurst)
+        )
+        np.testing.assert_allclose(np.diag(cov), dt ** (2 * hurst))
+        sign, logdet = np.linalg.slogdet(cov)
+        assert sign > 0
+        expected_ll = -0.5 * (
+            n * np.log(2 * np.pi) + logdet
+            + increments @ np.linalg.inv(cov) @ increments
+        )
+
+        fbm = jumprope.FractionalBrownianMotion(
+            jumprope.ModelParameters(drift=0.0, diffusion=1.0), hurst=hurst
+        )
+        assert fbm.log_likelihood(data, dt) == pytest.approx(expected_ll)
+
+    def test_fbm_log_likelihood_prefers_generating_diffusion(self):
+        """On a simulated path the increment-covariance likelihood is
+        maximised near the generating diffusion, not at a biased value."""
+        hurst, dt, n = 0.7, 0.1, 40
+        fbm = jumprope.FractionalBrownianMotion(
+            jumprope.ModelParameters(drift=0.0, diffusion=1.0),
+            hurst=hurst, rng=np.random.default_rng(0)
+        )
+        t = np.arange(n + 1) * dt
+        data = fbm.simulate(0.0, t, n_paths=1)[0]
+
+        ll_true = fbm.log_likelihood(data, dt)
+        ll_low = jumprope.FractionalBrownianMotion(
+            jumprope.ModelParameters(diffusion=0.5), hurst=hurst
+        ).log_likelihood(data, dt)
+        ll_high = jumprope.FractionalBrownianMotion(
+            jumprope.ModelParameters(diffusion=2.0), hurst=hurst
+        ).log_likelihood(data, dt)
+
+        assert np.isfinite(ll_true)
+        assert ll_true > ll_low
+        assert ll_true > ll_high
+
 
 class TestCoxIngersollRoss:
     """Test Cox-Ingersoll-Ross process implementation."""
@@ -353,6 +408,30 @@ class TestLevyProcess:
 
         assert np.isfinite(ll_true)
         assert ll_true > ll_shifted
+
+    def test_levy_log_likelihood_uses_stable_scale(self):
+        """The stable likelihood is finite and favours the generating scale
+        under the ``diffusion * dt**(1/alpha)`` convention."""
+        dt = 0.05
+        levy = jumprope.LevyProcess(
+            jumprope.ModelParameters(drift=0.0, diffusion=1.0),
+            levy_alpha=1.5, levy_beta=0.0,
+            rng=np.random.default_rng(11)
+        )
+        t = np.arange(0, 50 + dt / 2, dt)
+        data = levy.simulate(0.0, t, n_paths=1)[0]
+
+        ll_true = levy.log_likelihood(data, dt)
+        ll_low = jumprope.LevyProcess(
+            jumprope.ModelParameters(diffusion=0.2), levy_alpha=1.5
+        ).log_likelihood(data, dt)
+        ll_high = jumprope.LevyProcess(
+            jumprope.ModelParameters(diffusion=3.0), levy_alpha=1.5
+        ).log_likelihood(data, dt)
+
+        assert np.isfinite(ll_true)
+        assert ll_true > ll_low
+        assert ll_true > ll_high
 
 
 class TestAdvancedModelIntegration:
