@@ -120,10 +120,14 @@ class OrnsteinUhlenbeckJump(StochasticProcess):
                 drift = (self.parameters.equilibrium - x) * self.parameters.reversion_speed * dt[j]
                 diffusion = self.parameters.diffusion * np.sqrt(dt[j]) * self.rng.normal()
 
-                # Jump part (Poisson process)
+                # Jump part (Poisson process): each of the k jumps is an
+                # independent Gaussian draw, matching the likelihood mixture.
                 jump_occurred = self.rng.poisson(self.parameters.jump_intensity * dt[j])
                 if jump_occurred > 0:
-                    jump_size = self.rng.normal(self.parameters.jump_mean, self.parameters.jump_std)
+                    jump_size = self.rng.normal(
+                        self.parameters.jump_mean, self.parameters.jump_std,
+                        size=jump_occurred,
+                    ).sum()
                 else:
                     jump_size = 0.0
 
@@ -197,24 +201,30 @@ class OrnsteinUhlenbeckJump(StochasticProcess):
             probe.parameters = candidate
             return -probe.log_likelihood(data, dt)
 
-        # Initial parameter guess
+        # Initial parameter guess. The scale floor keeps the bounds valid for
+        # constant/zero-variance series (std == 0) instead of producing an
+        # invalid (0.001, 0.0) bound tuple; NaN input still propagates so the
+        # optimizer reports a failure as before.
+        scale = float(np.std(data))
+        lower_scale = 1e-6
+        upper_scale = max(scale * 10, 1e-4)
         initial_guess = [
-            np.mean(data),  # equilibrium
+            np.clip(np.mean(data), np.min(data), np.max(data)),  # equilibrium
             1.0,            # reversion_speed
-            np.std(data),   # diffusion
+            np.clip(scale, lower_scale, upper_scale),   # diffusion
             0.1,            # jump_intensity
             0.0,            # jump_mean
-            np.std(data)    # jump_std
+            np.clip(scale, lower_scale, upper_scale),   # jump_std
         ]
 
         # Parameter bounds
         bounds = [
             (np.min(data), np.max(data)),  # equilibrium
             (0.001, 10.0),                # reversion_speed
-            (0.001, np.std(data) * 10),   # diffusion
+            (lower_scale, upper_scale),   # diffusion
             (0.0, 1.0),                   # jump_intensity
-            (-5 * np.std(data), 5 * np.std(data)),  # jump_mean
-            (0.001, np.std(data) * 10)    # jump_std
+            (-5 * scale, 5 * scale),      # jump_mean
+            (lower_scale, upper_scale),   # jump_std
         ]
 
         try:
@@ -337,22 +347,26 @@ class GeometricJumpDiffusion(StochasticProcess):
 
         log_returns = np.array(log_returns)
 
-        # Initial parameter guess
+        # Initial parameter guess. The scale floor keeps the bounds valid for
+        # constant positive data (zero log-return spread).
+        scale = float(np.std(log_returns))
+        lower_scale = 1e-6
+        upper_scale = max(scale * 10, 1e-4)
         initial_guess = [
-            np.mean(log_returns) / dt,      # drift
-            np.std(log_returns) / np.sqrt(dt),  # diffusion
+            np.clip(np.mean(log_returns) / dt, -5.0, 5.0),  # drift
+            np.clip(scale / np.sqrt(dt), lower_scale, upper_scale),  # diffusion
             0.1,                            # jump_intensity
             0.0,                            # jump_mean
-            np.std(log_returns)             # jump_std
+            np.clip(scale, lower_scale, upper_scale),   # jump_std
         ]
 
         # Parameter bounds
         bounds = [
             (-5.0, 5.0),                    # drift
-            (0.001, np.std(log_returns) * 10),  # diffusion
+            (lower_scale, upper_scale),     # diffusion
             (0.0, 1.0),                     # jump_intensity
             (-2.0, 2.0),                    # jump_mean
-            (0.001, np.std(log_returns) * 10)  # jump_std
+            (lower_scale, upper_scale)      # jump_std
         ]
 
         try:
@@ -489,33 +503,85 @@ class FractionalBrownianMotion(StochasticProcess):
         return paths
     
     def _generate_fbm_increments(self, n_steps: int, t: np.ndarray) -> np.ndarray:
-        """Generate fBM increments with long-range dependence."""
+        """Generate fractional Gaussian noise increments (correlated).
+
+        Uses Davies-Harte circulant embedding on uniform grids and an exact
+        Cholesky draw of the increment covariance matrix on irregular grids.
+        In both cases the marginal increment std is ``diffusion * dt**hurst``
+        and the cross-increment covariance is that of fBM, so the simulated
+        paths carry long-range dependence consistent with ``log_likelihood``.
+        """
         dt = np.diff(t)
-        increments = np.zeros(n_steps)
-        
-        # Simple approximation using fractional Gaussian noise
-        for i in range(n_steps):
-            # Covariance structure for fBM
-            if i == 0:
-                # Var[increment] = diffusion^2 * dt^(2H) (std-scale diffusion)
-                cov = self.parameters.diffusion ** 2 * (dt[i] ** (2 * self.hurst))
-            else:
-                # Handle negative or zero differences
-                dt_diff = dt[i] - dt[i-1]
-                if abs(dt_diff) < 1e-10:
-                    dt_diff = 0.0
-                
-                cov = 0.5 * self.parameters.diffusion ** 2 * (
-                    (dt[i] ** (2 * self.hurst)) + 
-                    (dt[i-1] ** (2 * self.hurst)) - 
-                    (abs(dt_diff) ** (2 * self.hurst))
-                )
-            
-            # Ensure non-negative variance
-            cov = max(cov, 1e-10)
-            increments[i] = self.parameters.drift * dt[i] + np.sqrt(cov) * self.rng.normal()
-        
-        return increments
+        if n_steps <= 0:
+            return np.zeros(0)
+
+        if np.allclose(dt, dt[0], rtol=1e-9, atol=1e-15):
+            increments = self._davies_harte_fgn(n_steps, float(dt[0]))
+        else:
+            increments = self._cholesky_fbm_increments(t)
+
+        return self.parameters.drift * dt + increments
+
+    def _fgn_autocovariance(self, lags: np.ndarray, dt: float) -> np.ndarray:
+        """fGn autocovariance at integer lags for a uniform step ``dt``."""
+        lags = np.asarray(lags, dtype=float)
+        h2 = 2.0 * self.hurst
+        return 0.5 * self.parameters.diffusion ** 2 * dt ** h2 * (
+            np.abs(lags + 1.0) ** h2
+            - 2.0 * np.abs(lags) ** h2
+            + np.abs(lags - 1.0) ** h2
+        )
+
+    def _davies_harte_fgn(self, n: int, dt: float) -> np.ndarray:
+        """Sample ``n`` fGn increments via Davies-Harte circulant embedding."""
+        m = 1
+        while m < 2 * n:
+            m *= 2
+        while True:
+            r = self._fgn_autocovariance(np.arange(n), dt)
+            c = np.zeros(m)
+            c[:n] = r
+            if n > 1:
+                c[m - n + 1:] = r[1:][::-1]
+            eigenvalues = np.real(np.fft.fft(c))
+            # Grow the embedding until the circulant matrix is non-negative
+            # definite (up to floating-point noise).
+            if eigenvalues.min() >= -1e-10 * max(eigenvalues.max(), 1.0):
+                break
+            if m >= 2 ** 20:
+                break
+            m *= 2
+        eigenvalues = np.maximum(eigenvalues, 0.0)
+        noise = self.rng.normal(size=m) + 1j * self.rng.normal(size=m)
+        # noise components have E|z|^2 = 2, so sqrt(eig / m) yields the exact
+        # circulant covariance c (variance r(0)).
+        fgn = np.real(np.fft.fft(np.sqrt(eigenvalues / m) * noise))[:n]
+        return fgn
+
+    def _cholesky_fbm_increments(self, t: np.ndarray) -> np.ndarray:
+        """Exact fBM increments on an irregular grid via the covariance matrix."""
+        h2 = 2.0 * self.hurst
+        sigma2 = self.parameters.diffusion ** 2
+        starts = t[:-1]
+        ends = t[1:]
+        cov = 0.5 * sigma2 * (
+            np.abs(ends[:, None] - starts[None, :]) ** h2
+            + np.abs(starts[:, None] - ends[None, :]) ** h2
+            - np.abs(ends[:, None] - ends[None, :]) ** h2
+            - np.abs(starts[:, None] - starts[None, :]) ** h2
+        )
+        cov = 0.5 * (cov + cov.T)
+        n = len(starts)
+        jitter = 0.0
+        for _ in range(6):
+            try:
+                factor = np.linalg.cholesky(cov + jitter * np.eye(n))
+                return factor @ self.rng.normal(size=n)
+            except np.linalg.LinAlgError:
+                jitter = max(1e-12, jitter * 10.0)
+        # Last resort for numerically singular covariance: independent draws
+        # with the correct marginal scale.
+        return np.sqrt(np.maximum(np.diag(cov), 0.0)) * self.rng.normal(size=n)
     
     def log_likelihood(self, data: np.ndarray, dt: float) -> float:
         """Compute log-likelihood for fractional Brownian motion."""
@@ -580,7 +646,6 @@ class FractionalBrownianMotion(StochasticProcess):
         diffusion = max(np.sqrt(var_increments) / (dt ** self.hurst), 1e-6)
 
         return ModelParameters(drift=drift, diffusion=diffusion)
-
 
 class CoxIngersollRoss(StochasticProcess):
     """Cox-Ingersoll-Ross process for mean-reverting non-negative processes."""
@@ -721,15 +786,20 @@ class LevyProcess(StochasticProcess):
         return ll
     
     def estimate_parameters(self, data: np.ndarray, dt: float) -> ModelParameters:
-        """Estimate Levy process parameters."""
+        """Estimate Levy process parameters.
+
+        The scale convention matches :meth:`simulate`: stable increments have
+        scale ``diffusion * dt**(1/alpha)`` (NOT a Gaussian ``sqrt(dt)``
+        scaling), with the stable scale recovered from the increment MAD
+        through the alpha-dependent quantile of the unit stable law.
+        """
         increments = np.diff(data)
         
         # Estimate drift
         drift = np.mean(increments) / dt
         
-        # Estimate scale parameter using median absolute deviation
+        # Median absolute deviation of the increments (scale proxy)
         mad = np.median(np.abs(increments - np.median(increments)))
-        diffusion = mad / (np.sqrt(dt) * 0.6745)  # Robust scale estimator
         
         # Estimate stability parameter via the empirical characteristic
         # function: for alpha-stable increments |phi(t)| = exp(-c * t^alpha),
@@ -753,8 +823,34 @@ class LevyProcess(StochasticProcess):
                 if np.sum(finite) > 2:
                     alpha_est = np.polyfit(log_t[finite], log_tail[finite], 1)[0]
                     self.levy_alpha = float(np.clip(alpha_est, 0.5, 2.0))
-        
+
+        alpha = float(np.clip(self.levy_alpha, 1e-3, 2.0))
+        mad_scale = self._stable_mad_scale(alpha, self.levy_beta)
+        diffusion = mad / (mad_scale * dt ** (1.0 / alpha)) if mad_scale > 0 else mad
+
         return ModelParameters(drift=drift, diffusion=diffusion)
+
+    @staticmethod
+    def _stable_mad_scale(alpha: float, beta: float) -> float:
+        """MAD of the unit-scale standard stable law S_alpha(1, beta, 0).
+
+        ``simulate`` draws S_alpha with characteristic function
+        ``exp(-|t|^alpha)`` and multiplies it by ``diffusion * dt**(1/alpha)``,
+        so dividing the observed MAD by this factor and by
+        ``dt**(1/alpha)`` recovers ``diffusion``.
+        """
+        try:
+            if abs(beta) < 1e-8:
+                # Symmetric: MAD = 75th percentile of the centered law.
+                return float(stats.levy_stable.ppf(0.75, alpha, 0.0))
+            median = float(stats.levy_stable.ppf(0.5, alpha, beta))
+            def gap(q):
+                lo = float(stats.levy_stable.cdf(median - q, alpha, beta))
+                hi = float(stats.levy_stable.cdf(median + q, alpha, beta))
+                return (hi - lo) - 0.5
+            return float(optimize.brentq(gap, 1e-6, 100.0))
+        except Exception:
+            return 0.6745
 
 
 class JumpRope:
@@ -792,6 +888,12 @@ class JumpRope:
 
         Returns:
             Fitted JumpRope instance
+
+        Notes:
+            Each time series is fitted using the mean step of its own observed
+            timestamps (not the union grid across series). The one-step
+            estimators assume approximately uniform sampling within a series;
+            strongly irregular sampling is only approximated by that mean step.
         """
         logger.info(f"Fitting {model_type} model to data")
 
@@ -839,8 +941,12 @@ class JumpRope:
         # Fit parameters to each time series
         fitted_params_list = []
         for ts in data_core.time_series_data:
-            # Get phenotype data for each time point
+            # Get phenotype data for each time point that this series actually
+            # observed, keeping the matching timestamps. The step size for the
+            # series is therefore derived from its own sampling, not from the
+            # union grid (which averaged dt across incompatible schedules).
             phenotype_data = []
+            observed_times = []
             for t in time_points:
                 if t in ts.data[ts.time_column].values:
                     row = ts.data[ts.data[ts.time_column] == t]
@@ -848,13 +954,19 @@ class JumpRope:
                         # Give each observation equal weight at this time point.
                         avg_phenotype = row[ts.phenotype_columns].mean(axis=1).mean()
                         phenotype_data.append(avg_phenotype)
+                        observed_times.append(float(t))
 
             if len(phenotype_data) >= 2:
-                dt = np.mean(np.diff(time_points))
-                fitted_params = stochastic_process.estimate_parameters(
-                    np.array(phenotype_data), dt
-                )
-                fitted_params_list.append(fitted_params)
+                # Interim uniform-grid contract: estimators take one scalar dt
+                # per series, so use the mean step of the series' own observed
+                # timestamps. Strongly irregular series still need regularized
+                # (or per-step dt) estimation to avoid bias.
+                dt = float(np.mean(np.diff(observed_times)))
+                if dt > 0:
+                    fitted_params = stochastic_process.estimate_parameters(
+                        np.array(phenotype_data), dt
+                    )
+                    fitted_params_list.append(fitted_params)
 
         # Aggregate parameters across time series
         if fitted_params_list:

@@ -6,6 +6,7 @@ using real data and methods.
 """
 
 from math import exp, factorial, fsum, log, sqrt, tau
+import warnings
 
 import pytest
 import numpy as np
@@ -732,20 +733,23 @@ class TestDegenerateInputContracts:
         assert estimated.equilibrium == params.equilibrium
         assert estimated.reversion_speed == params.reversion_speed
 
-    def test_ou_estimate_on_constant_series_returns_initial_parameters(self):
-        """Zero-variance data makes the optimizer bounds invalid: the error
-        is caught, warned about, and the pre-fit parameters survive."""
+    def test_ou_estimate_on_constant_series_returns_finite_parameters(self):
+        """Zero-variance data must not produce invalid optimizer bounds: the
+        fit returns finite in-bounds parameters instead of the prior."""
         params = jumprope.ModelParameters(
             equilibrium=10.0, reversion_speed=0.5, diffusion=1.0,
             jump_intensity=0.1, jump_mean=0.0, jump_std=1.0
         )
         process = jumprope.OrnsteinUhlenbeckJump(params)
 
-        with pytest.warns(UserWarning, match="estimation error"):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
             estimated = process.estimate_parameters(np.full(20, 10.0), dt=0.1)
 
-        assert estimated.equilibrium == params.equilibrium
-        assert estimated.reversion_speed == params.reversion_speed
+        assert not any("upper bound" in str(w.message) for w in caught)
+        assert np.isfinite(estimated.diffusion)
+        assert 1e-6 <= estimated.diffusion <= 1e-4
+        assert estimated.equilibrium == pytest.approx(10.0)
 
     def test_gjd_log_likelihood_skips_nonpositive_observations(self):
         """A non-positive observation is skipped, so the likelihood over the
@@ -792,21 +796,23 @@ class TestDegenerateInputContracts:
         assert estimated.drift == params.drift
         assert estimated.diffusion == params.diffusion
 
-    def test_gjd_estimate_on_constant_series_returns_initial_parameters(self):
-        """Constant positive data has zero log-return spread, making the
-        optimizer bounds invalid: the error is warned about and the pre-fit
-        parameters are returned."""
+    def test_gjd_estimate_on_constant_series_returns_finite_parameters(self):
+        """Constant positive data has zero log-return spread; the estimator
+        must still return finite in-bounds parameters rather than the prior."""
         params = jumprope.ModelParameters(
             drift=0.1, diffusion=0.2, jump_intensity=0.1,
             jump_mean=0.0, jump_std=0.3
         )
         process = jumprope.GeometricJumpDiffusion(params)
 
-        with pytest.warns(UserWarning, match="estimation error"):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
             estimated = process.estimate_parameters(np.full(20, 100.0), dt=0.1)
 
-        assert estimated.drift == params.drift
-        assert estimated.diffusion == params.diffusion
+        assert not any("upper bound" in str(w.message) for w in caught)
+        assert np.isfinite(estimated.diffusion)
+        assert 1e-6 <= estimated.diffusion <= 1e-4
+        assert estimated.drift == pytest.approx(0.0, abs=1e-6)
 
     def test_compound_poisson_zero_intensity_rejects_nonzero_increments(self):
         """With jump_intensity=0 the pmf mass sits entirely at k=0: a flat

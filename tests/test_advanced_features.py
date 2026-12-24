@@ -63,11 +63,11 @@ class TestFractionalBrownianMotion:
         assert estimated_params.diffusion > 0
 
     def _davies_harte_fbm(self, n, hurst, dt, seed, diffusion=1.0):
-        """Generate a true fractional Brownian motion path (Davies-Harte).
+        """Generate an independent fractional Brownian motion path
+        (Davies-Harte) as ground truth for the Hurst-recovery tests.
 
-        The production simulator draws independent increments, which carry no
-        long-range dependence, so genuine fBM is synthesized here to test
-        Hurst recovery against ground truth.
+        The production simulator now also generates correlated fGn, so this
+        helper only provides a second, independently seeded reference path.
         """
         def r(k):
             return 0.5 * diffusion ** 2 * dt ** (2 * hurst) * (
@@ -109,18 +109,23 @@ class TestFractionalBrownianMotion:
     @pytest.mark.parametrize("diffusion_true", [1.0, 2.0])
     def test_fbm_diffusion_std_scale_convention(self, diffusion_true):
         """diffusion is in std-deviation units: Var[increment]
-        = diffusion^2 * dt^(2H), not diffusion * dt^(2H)."""
+        = diffusion^2 * dt^(2H), not diffusion * dt^(2H).
+
+        Averaged over paths: a single long-range-dependent path can have a
+        sample variance far from its marginal expectation.
+        """
         t = np.linspace(0, 20, 801)
         dt = t[1] - t[0]
         fbm = jumprope.FractionalBrownianMotion(
             jumprope.ModelParameters(drift=0.0, diffusion=diffusion_true),
             hurst=0.7, rng=np.random.default_rng(17)
         )
-        data = fbm.simulate(x0=0.0, t=t, n_paths=1)[0]
+        data = fbm.simulate(x0=0.0, t=t, n_paths=20)
+        increments = np.diff(data, axis=1)
 
         expected_var = diffusion_true ** 2 * dt ** (2 * 0.7)
-        observed_var = np.var(np.diff(data))
-        assert 0.6 * expected_var < observed_var < 1.5 * expected_var
+        observed_var = float(np.var(increments))
+        assert 0.75 * expected_var < observed_var < 1.35 * expected_var
 
     def test_fbm_estimate_diffusion_is_std_scale(self):
         """estimate_parameters must report diffusion in std-deviation units:

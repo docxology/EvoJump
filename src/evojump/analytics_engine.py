@@ -75,6 +75,26 @@ from sklearn.metrics.pairwise import rbf_kernel
 logger = logging.getLogger(__name__)
 
 
+def _aligned_series_and_times(frame: pd.DataFrame, value_col: str,
+                              time_col: Optional[str]):
+    """Return non-missing values and the matching timestamps.
+
+    Rows missing in either the value column or the time column are dropped
+    together so positional indices into the returned series map back to the
+    correct original time (never the compressed ``dropna`` position).
+    When ``time_col`` is absent, ``None`` is returned for the times and
+    callers fall back to the positional index.
+    """
+    has_time = time_col is not None and time_col in frame.columns
+    columns = [value_col]
+    if has_time and time_col != value_col:
+        columns.append(time_col)
+    valid = frame[columns].dropna()
+    values = valid[value_col]
+    times = valid[time_col].to_numpy() if has_time else None
+    return values, times
+
+
 @dataclass
 class TimeSeriesResult:
     """Container for time series analysis results."""
@@ -268,7 +288,8 @@ class TimeSeriesAnalyzer:
         change_points = []
 
         for col in self.phenotype_columns:
-            series_data = self.data[col].dropna()
+            series_data, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
 
             # Ensure numeric data
             if not pd.api.types.is_numeric_dtype(series_data):
@@ -305,7 +326,7 @@ class TimeSeriesAnalyzer:
                 continue
 
             f_stat, p_value, split = best
-            time_val = self.data[self.time_column].iloc[split] if self.time_column in self.data.columns else split
+            time_val = times[split] if times is not None else split
             change_points.append({
                 'variable': col,
                 'time_index': split,
@@ -693,7 +714,8 @@ class ChangePointDetector:
         change_points = []
 
         for col in self.phenotype_columns:
-            series_data = self.data[col].dropna()
+            series_data, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
 
             # Ensure numeric data
             if not pd.api.types.is_numeric_dtype(series_data):
@@ -714,7 +736,7 @@ class ChangePointDetector:
                 significant_changes = np.where(z_scores > threshold)[0]
 
                 for change_idx in significant_changes:
-                    time_val = self.data[self.time_column].iloc[change_idx] if self.time_column in self.data.columns else change_idx
+                    time_val = times[change_idx] if times is not None else change_idx
                     change_points.append({
                         'variable': col,
                         'time_index': change_idx,
@@ -746,7 +768,8 @@ class ChangePointDetector:
         """
         change_points = []
         for col in self.phenotype_columns:
-            series = self.data[col].dropna()
+            series, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
             if not pd.api.types.is_numeric_dtype(series):
                 continue
             x = series.to_numpy(dtype=float)
@@ -812,8 +835,7 @@ class ChangePointDetector:
                 if (cp_probs[idx] >= threshold
                         and cp_probs[idx] >= cp_probs[idx - 1]
                         and cp_probs[idx] >= cp_probs[idx + 1]):
-                    time_val = (self.data[self.time_column].iloc[idx]
-                                if self.time_column in self.data.columns else idx)
+                    time_val = times[idx] if times is not None else idx
                     change_points.append({
                         'variable': col,
                         'time_index': idx,
@@ -836,7 +858,8 @@ class ChangePointDetector:
         """
         change_points = []
         for col in self.phenotype_columns:
-            series = self.data[col].dropna()
+            series, times = _aligned_series_and_times(
+                self.data, col, self.time_column)
             if not pd.api.types.is_numeric_dtype(series):
                 continue
             x = series.to_numpy(dtype=float)
@@ -862,8 +885,7 @@ class ChangePointDetector:
             if best_k is None:
                 continue
 
-            time_val = (self.data[self.time_column].iloc[best_k]
-                        if self.time_column in self.data.columns else best_k)
+            time_val = times[best_k] if times is not None else best_k
             change_points.append({
                 'variable': col,
                 'time_index': best_k,
