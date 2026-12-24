@@ -753,7 +753,14 @@ class EvolutionSampler:
         return results
 
     def _compute_population_statistics(self) -> PopulationStatistics:
-        """Compute population-level statistics."""
+        """Compute population-level statistics.
+
+        Genetic correlations require genetic (breeding-value) covariance
+        within a pedigree or family structure. For a phenotype-only time
+        series or cross-section that quantity is not identifiable, so the
+        matrix is reported as ``np.nan`` rather than a fabricated identity
+        matrix.
+        """
         if self.time_column in self.population_data.columns:
             # Time series data
             phenotype_columns = [col for col in self.population_data.columns
@@ -793,8 +800,9 @@ class EvolutionSampler:
             # Effective population size
             ne = self.population_model.estimate_effective_population_size()
 
-            # Genetic correlations (placeholder)
-            genetic_correlations = np.eye(n_phenotypes)
+            # Genetic correlations are not identifiable from phenotypes alone:
+            # report them as np.nan instead of an identity matrix.
+            genetic_correlations = np.full((n_phenotypes, n_phenotypes), np.nan)
 
             return PopulationStatistics(
                 mean_trajectory=mean_trajectory,
@@ -819,7 +827,7 @@ class EvolutionSampler:
                 heritability_estimates={},
                 selection_gradients={},
                 effective_population_size=len(self.population_data),
-                genetic_correlations=np.eye(n_variables)
+                genetic_correlations=np.full((n_variables, n_variables), np.nan)
             )
 
     def _estimate_genetic_parameters(self) -> Dict[str, Any]:

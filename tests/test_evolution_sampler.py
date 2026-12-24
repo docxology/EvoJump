@@ -619,6 +619,22 @@ class TestEvolutionSampler:
         assert all(np.isnan(v) for v in stats.selection_gradients.values())
         assert isinstance(stats.effective_population_size, (float, type(np.nan)))
 
+    def test_population_statistics_genetic_correlations_not_fabricated(self):
+        """Phenotype-only data cannot identify genetic correlations: report
+        np.nan rather than a fabricated identity matrix."""
+        data = pd.DataFrame({
+            'time': [0, 0, 0, 1, 1, 1],
+            'trait_a': [1.0, 2.0, 3.0, 2.0, 3.0, 4.0],
+            'trait_b': [3.0, 2.0, 1.0, 4.0, 3.0, 2.0],
+        })
+
+        patterns = evolution_sampler.EvolutionSampler(
+            data, time_column='time').analyze_evolutionary_patterns()
+
+        corr = patterns['population_statistics'].genetic_correlations
+        assert corr.shape == (2, 2)
+        assert np.all(np.isnan(corr))
+
     def test_estimate_genetic_parameters(self):
         """Test genetic parameter estimation."""
         data = self.create_test_data()

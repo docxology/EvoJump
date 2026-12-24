@@ -584,30 +584,45 @@ class FractionalBrownianMotion(StochasticProcess):
         return np.sqrt(np.maximum(np.diag(cov), 0.0)) * self.rng.normal(size=n)
     
     def log_likelihood(self, data: np.ndarray, dt: float) -> float:
-        """Compute log-likelihood for fractional Brownian motion."""
+        """Compute log-likelihood for fractional Brownian motion.
+
+        The multivariate normal likelihood is evaluated on the fBM
+        **increments** ``np.diff(data)``, with mean ``drift * dt`` and the
+        increment covariance
+
+        ``Cov(i, j) = 0.5 * diffusion**2 * (|e_i - s_j|**(2H) +
+        |s_i - e_j|**(2H) - |e_i - e_j|**(2H) - |s_i - s_j|**(2H))``
+
+        where ``s_i = i * dt`` and ``e_i = (i + 1) * dt``. Every increment has
+        the same marginal variance ``diffusion**2 * dt**(2H)``.
+        """
         increments = np.diff(data)
         n = len(increments)
-        
-        # Build covariance matrix for fBM increments
-        cov_matrix = np.zeros((n, n))
-        for i in range(n):
-            for j in range(n):
-                t_i = (i + 1) * dt
-                t_j = (j + 1) * dt
-                cov_matrix[i, j] = 0.5 * self.parameters.diffusion ** 2 * (
-                    t_i ** (2 * self.hurst) + t_j ** (2 * self.hurst) - 
-                    abs(t_i - t_j) ** (2 * self.hurst)
-                )
-        
+        if n == 0:
+            return 0.0
+
+        h2 = 2.0 * self.hurst
+        sigma2 = self.parameters.diffusion ** 2
+        starts = np.arange(n, dtype=float) * dt
+        ends = starts + dt
+        cov_matrix = 0.5 * sigma2 * (
+            np.abs(ends[:, None] - starts[None, :]) ** h2
+            + np.abs(starts[:, None] - ends[None, :]) ** h2
+            - np.abs(ends[:, None] - ends[None, :]) ** h2
+            - np.abs(starts[:, None] - starts[None, :]) ** h2
+        )
+        cov_matrix = 0.5 * (cov_matrix + cov_matrix.T)
+
         try:
             # Multivariate normal log-likelihood
             sign, logdet = np.linalg.slogdet(cov_matrix)
             if sign <= 0:
                 return -np.inf
             inv_cov = np.linalg.inv(cov_matrix)
-            ll = -0.5 * (n * np.log(2 * np.pi) + logdet + 
-                        increments @ inv_cov @ increments)
-            return ll
+            residuals = increments - self.parameters.drift * dt
+            ll = -0.5 * (n * np.log(2 * np.pi) + logdet +
+                         residuals @ inv_cov @ residuals)
+            return float(ll)
         except np.linalg.LinAlgError:
             return -np.inf
     
@@ -776,14 +791,30 @@ class LevyProcess(StochasticProcess):
         return self.parameters.drift * dt + self.parameters.diffusion * (dt ** (1 / alpha)) * s
     
     def log_likelihood(self, data: np.ndarray, dt: float) -> float:
-        """Compute approximate log-likelihood for Levy process."""
-        # Use normal approximation for increments
+        """Compute the log-likelihood of a Levy process.
+
+        Increments are evaluated under the alpha-stable law that
+        :meth:`simulate` draws from: ``S_alpha(1, beta, 0)`` in the S1
+        parameterization, shifted by ``drift * dt`` and scaled by
+        ``diffusion * dt**(1/alpha)``. This is the same ``dt**(1/alpha)``
+        convention as :meth:`_stable_increment` and
+        :meth:`estimate_parameters` (never a Gaussian ``sqrt(dt)`` scale).
+        """
         increments = np.diff(data)
-        expected_increment = self.parameters.drift * dt
-        variance_increment = self.parameters.diffusion ** 2 * dt
-        
-        ll = np.sum(stats.norm.logpdf(increments, expected_increment, np.sqrt(variance_increment)))
-        return ll
+        if len(increments) == 0:
+            return 0.0
+
+        alpha = float(self.levy_alpha)
+        beta = float(self.levy_beta)
+        scale = self.parameters.diffusion * (dt ** (1.0 / alpha))
+        if not np.isfinite(scale) or scale <= 0:
+            return -np.inf
+
+        logpdf = stats.levy_stable.logpdf(
+            increments, alpha, beta,
+            loc=self.parameters.drift * dt, scale=scale
+        )
+        return float(np.sum(logpdf))
     
     def estimate_parameters(self, data: np.ndarray, dt: float) -> ModelParameters:
         """Estimate Levy process parameters.
