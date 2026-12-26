@@ -31,3 +31,12 @@ directory (conf.py is the config); test the package with `pytest tests/`.
 - Find retained editions, native build instructions, and the versioned deposit. [Publication index](publications/README.md)
 - Trace the earlier manuscript layout. [Manuscript archive](archive/README.md)
 - Find the versioned deposit, changelog, and current installation route. [Release records](releases/README.md)
+
+## Repository standard and navigation
+
+- [documentation-index.md](documentation-index.md) — complete index of repository and standard documents
+- [repository-standard.md](repository-standard.md) — docxology public-repository standard followed here
+- [verification.md](verification.md) — reproducible verification commands and scope
+- [guides/getting-started.md](guides/getting-started.md) · [guides/testing.md](guides/testing.md) · [guides/manuscript-rendering.md](guides/manuscript-rendering.md) · [guides/versioning-and-releases.md](guides/versioning-and-releases.md)
+- [manuscript/README.md](manuscript/README.md) — manuscript sources and build/validation notes
+- [api/README.md](api/README.md) — API reference index

@@ -1,3 +1,5 @@
+# Repository compliance profile for docxology/EvoJump
+# Refined from the docxology public-repository standard defaults.
 standard: docxology-public-repository-standard
 standard_version: "0.1.0"
 inherits: docxology/template

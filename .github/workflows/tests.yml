@@ -30,3 +30,9 @@ jobs:
         run: |
           coverage run --source=src/evojump -m pytest tests/ -q
           coverage report --fail-under=95
+      - name: Public-repository standard checks
+        run: |
+          python scripts/check_versioning.py --root .
+          python scripts/build_api_docs.py --check
+          python scripts/render_manuscript.py --root . --validate-only
+          python scripts/check_compliance.py --root .
