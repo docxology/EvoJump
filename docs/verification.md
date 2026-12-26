@@ -1,13 +1,32 @@
-# Verification record — EvoJump
+# Verification — EvoJump: A Comprehensive Framework for Evolutionary Ontogenetic Analysis
 
-## Local commands
+Run these checks from a clean checkout (`v0.6.0`):
 
 ```bash
-python -m pytest -q
+uv sync --locked --extra test
+uv run --no-sync pytest tests/ -q
+python scripts/check_versioning.py --root .
+python scripts/build_api_docs.py --check
+python scripts/render_manuscript.py --root . --validate-only
+python scripts/check_compliance.py --root .
 ```
 
-## Expectations
+| Surface | Verified by |
+| --- | --- |
+| Repository tests | `uv run --no-sync pytest tests/ -q` |
+| CI workflows | `.github/workflows/tests.yml` |
+| Manuscript sources | `python scripts/render_manuscript.py --root . --validate-only` (and render/check when applicable) |
+| API docs freshness | `python scripts/build_api_docs.py --check` |
+| Version consistency | `python scripts/check_versioning.py --root .` |
+| Standard conformance | `python scripts/check_compliance.py --root .` |
 
-- Run the commands above on the exact commit under review.
-- Record exact commands and results in PR descriptions and [CHANGELOG.md](../CHANGELOG.md).
-- Keep documentation links valid and release metadata consistent across `pyproject.toml`/`package.json`, `CITATION.cff`, `CHANGELOG.md` and `codemeta.json`.
+## What this proves
+
+The checks establish that the code tests pass in the documented environment,
+that `docs/manuscript/` sources are complete and have no unresolved
+placeholders, that `docs/api/index.md` matches the generated source index,
+that version `0.6.0` agrees across package metadata, citation, and
+changelog, and that all required docxology public-repository standard surfaces
+exist. They do not independently validate scientific claims or external
+services; repository-specific evidence and limitations live in `docs/` and the
+manuscript.
