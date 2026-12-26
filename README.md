@@ -10,3 +10,11 @@ checks, trajectory models, cross-sectional statistics, and visualizations.
 - [Consult the released edition](https://doi.org/10.5281/zenodo.22664675).
 
 Requires Python 3.11 through 3.14. [Release history](docs/releases/CHANGELOG.md) · [Apache License](LICENSE)
+
+## Testing
+
+Run the test suite with the commands recorded in [docs/verification.md](docs/verification.md).
+
+## Citation
+
+See [CITATION.cff](CITATION.cff) for citation metadata.

@@ -43,7 +43,7 @@ Each generation, reproduction occurs with selection favoring red-eyed individual
 
 Selective sweeps occur when an advantageous mutation rapidly increases in frequency, carrying linked neutral variants with it (genetic hitchhiking). We model this by simulating neutral markers at different linkage distances from the selected locus.
 
-![Selective sweep dynamics showing red-eye allele frequency evolution over 100 generations. The advantageous allele rises from 10% to near-fixation, following classic selective sweep dynamics under strong directional selection.\label{fig:drosophila_sweep}](figures/figure_drosophila_sweep.png){ width=85% }
+Selective sweep dynamics showing red-eye allele frequency evolution over 100 generations. The advantageous allele rises from 10% to near-fixation, following classic selective sweep dynamics under strong directional selection.\label{fig:drosophila_sweep}{ width=85% }
 
 The sweep dynamics follow the deterministic approximation:
 
@@ -63,7 +63,7 @@ $$LD_{t} = e^{-r t} \cdot LD_{0} \label{eq:hitchhiking_ld}$$
 
 where $r$ is the recombination rate and $LD_t$ is linkage disequilibrium at time $t$.
 
-![Network analysis of 20 neutral marker correlations during selective sweep, showing clusters of co-inherited variants. Markers are distributed from 0 to 1.9 cM from the selected locus, with color indicating linkage distance and network connections showing strong correlations (>0.7).\label{fig:drosophila_network}](figures/figure_drosophila_network.png){ width=85% }
+Network analysis of 20 neutral marker correlations during selective sweep, showing clusters of co-inherited variants. Markers are distributed from 0 to 1.9 cM from the selected locus, with color indicating linkage distance and network connections showing strong correlations (>0.7).\label{fig:drosophila_network}{ width=85% }
 
 The network analysis reveals how tightly linked markers are swept along with the advantageous allele, with clustering patterns showing groups of co-inherited variants. With 20 neutral markers spanning 0-1.9 cM from the selected locus, we observe a clear gradient of hitchhiking effects: markers close to the selected locus (0-0.5 cM) show very strong correlations and are tightly clustered in the network, while more distant markers (1.5-1.9 cM) show weaker correlations and more independent evolution.
 
@@ -71,7 +71,7 @@ The network analysis reveals how tightly linked markers are swept along with the
 
 We analyze eye size distributions at key time points using EvoJump's LaserPlane analyzer at generations 10, 50, and 90 (code in `paper/render_drosophila_figures.py`).
 
-![Cross-sectional distributions of eye size at different generations (10, 50, and 90) during the 100-generation selective sweep. As the advantageous red-eye allele increases in frequency, the mean eye size increases due to pleiotropy/linkage, demonstrating how selection on one trait (eye color) indirectly affects correlated traits (eye size).\label{fig:drosophila_cross_sections}](figures/figure_drosophila_cross_sections.png){ width=85% }
+Cross-sectional distributions of eye size at different generations (10, 50, and 90) during the 100-generation selective sweep. As the advantageous red-eye allele increases in frequency, the mean eye size increases due to pleiotropy/linkage, demonstrating how selection on one trait (eye color) indirectly affects correlated traits (eye size).\label{fig:drosophila_cross_sections}{ width=85% }
 
 The eye size phenotypic evolution follows:
 

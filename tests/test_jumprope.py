@@ -944,3 +944,20 @@ class TestJumpRopeErrorPaths:
         model.trajectories = np.arange(31.0).reshape(1, -1)
 
         assert model.estimate_jump_times() == []
+
+
+def test_jumprope_load_refuses_arbitrary_pickle_globals(tmp_path):
+    """Untrusted checkpoint cannot execute code through JumpRope.load."""
+    import pickle
+
+    marker = tmp_path / "executed"
+    payload = tmp_path / "malicious.pkl"
+
+    class Exploit:
+        def __reduce__(self):
+            return (os.system, (f"touch {marker}",))
+
+    payload.write_bytes(pickle.dumps(Exploit()))
+    with pytest.raises(pickle.UnpicklingError):
+        jumprope.JumpRope.load(payload)
+    assert not marker.exists()

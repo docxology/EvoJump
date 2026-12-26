@@ -120,7 +120,7 @@ The paper includes comprehensive auto-numbering:
 
 ### Figures
 - Label figures with `\label{fig:unique_name}` inside the markdown image alt
-  text, e.g. `![caption.\label{fig:name}](figures/file.png){ width=85% }`
+  text, e.g. `caption.\label{fig:name}{ width=85% }`
 - Refer to them in prose as `Figure N` (as the sections do); no custom
   `\figref` macro is defined by the build
 - Figures stored in `figures/` directory

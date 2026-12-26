@@ -25,8 +25,8 @@ Verified 2026-09-08 on this checkout — re-verify with the commands shown.
   `MPLBACKEND=Agg .venv/bin/coverage run --source=src/evojump -m pytest tests/ -q && .venv/bin/coverage report --fail-under=95`
   (plain `.venv/bin/python -m pytest tests/ -q` for fast feedback; do NOT use
   `uv run` — stalls under heavy load; see Installation note below).
-- **What to do next:** the single authoritative backlog is [`TODO.md`](roadmap.md);
-  change history: [`CHANGELOG.md`](releases/CHANGELOG.md).
+- **What to do next:** the single authoritative backlog is [`roadmap.md`](roadmap.md);
+  change history: [`CHANGELOG.md`](../CHANGELOG.md).
 ## 📑 Table of Contents
 
 - [Features](#-features)
