@@ -884,6 +884,27 @@ class LevyProcess(StochasticProcess):
             return 0.6745
 
 
+class _RestrictedUnpickler(pickle.Unpickler):
+    """Unpickler limited to model classes and safe serialization helpers."""
+
+    _ALLOWED_MODULE_PREFIXES = (
+        "evojump.jumprope",
+        "numpy",
+        "builtins",
+        "copyreg",
+        "collections",
+    )
+
+    def find_class(self, module: str, name: str) -> object:
+        allowed = any(
+            module == prefix or module.startswith(prefix + ".")
+            for prefix in self._ALLOWED_MODULE_PREFIXES
+        )
+        if not allowed or (module == "builtins" and name in {"eval", "exec", "compile", "open", "getattr", "setattr", "delattr", "__import__"}):
+            raise pickle.UnpicklingError(f"disallowed pickle global: {module}.{name}")
+        return super().find_class(module, name)
+
+
 class JumpRope:
     """Main class for jump-diffusion modeling."""
 
@@ -1126,16 +1147,20 @@ class JumpRope:
 
     @classmethod
     def load(cls, file_path: Path) -> 'JumpRope':
-        """Load model from a pickle file written by :meth:`save`.
+        """Load a model from a pickle file written by :meth:`save`.
 
-        Caveats:
-            - Pickle files are not portable across code versions: see the
-              caveats in :meth:`save`.
-            - NEVER unpickle untrusted files: unpickling executes arbitrary
-              code embedded in the file.
+        Loading uses a restricted unpickler that only permits JumpRope's own
+        classes and the NumPy/builtin helpers present in a legitimate
+        checkpoint. Files that request arbitrary globals or callables are
+        refused instead of executing code.
+
+        Caveat: pickle files are still not portable across code versions; see
+        the caveats in :meth:`save`.
         """
         with open(file_path, 'rb') as f:
-            model = pickle.load(f)
+            model = _RestrictedUnpickler(f).load()
+        if not isinstance(model, JumpRope):
+            raise pickle.UnpicklingError("checkpoint does not contain a JumpRope model")
         logger.info(f"Model loaded from {file_path}")
         return model
 

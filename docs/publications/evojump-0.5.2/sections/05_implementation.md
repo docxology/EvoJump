@@ -147,19 +147,19 @@ EvoJump provides multiple innovative visualization methods for developmental tra
 
 **Figure 1** presents a comprehensive model comparison across three stochastic processes (Fractional Brownian Motion, Cox-Ingersoll-Ross, and Jump-Diffusion). This multi-panel visualization includes: (a) mean trajectories with confidence intervals comparing overall developmental trends, (b) final distribution comparisons showing endpoint variability, (c) jump pattern detection highlighting discontinuous changes, (d) statistical properties analysis (mean, standard deviation, coefficient of variation, skewness, kurtosis), (e) trajectory variability over time, (f) model parameter comparison, (g) trajectory clustering by final values, (h) performance metrics evaluation, and (i) summary statistics for each model type.
 
-![Comprehensive model comparison across stochastic processes showing trajectory patterns, statistical properties, parameter estimates, and performance metrics for fBM, CIR, and Jump-Diffusion models.\label{fig:model_comparison}](figures/figure_1_comparison.png){ width=95% }
+Comprehensive model comparison across stochastic processes showing trajectory patterns, statistical properties, parameter estimates, and performance metrics for fBM, CIR, and Jump-Diffusion models.\label{fig:model_comparison}{ width=95% }
 
 **Figure 2** provides a comprehensive trajectory analysis using the Fractional Brownian Motion model as an exemplar. This 9-panel figure includes: (a) individual trajectories with mean and standard deviation bands, (b) density heatmap showing temporal evolution, (c) cross-sectional distributions at key timepoints, (d) violin plots revealing distribution shapes, (e) ridge plot displaying temporal progression, (f) phase portrait analysis of phenotype dynamics, (g) statistical summary with mean trends and coefficient of variation, (h) model parameter diagnostics, and (i) evolutionary change analysis comparing initial vs. final phenotypes.
 
-![Comprehensive trajectory analysis of fBM model showing individual trajectories, density evolution, distribution comparisons, phase space dynamics, and statistical summaries across developmental time.\label{fig:comprehensive}](figures/figure_2_comprehensive.png){ width=95% }
+Comprehensive trajectory analysis of fBM model showing individual trajectories, density evolution, distribution comparisons, phase space dynamics, and statistical summaries across developmental time.\label{fig:comprehensive}{ width=95% }
 
 **Figure 3** presents detailed visualizations for each stochastic model type, with four panels per model: (a) trajectory density heatmap showing temporal evolution of phenotypic distributions, (b) violin plots revealing distribution shape evolution at discrete timepoints, (c) ridge plot (joyplot) displaying stacked distributions over time, and (d) phase portrait analysis showing phenotype values versus their rate of change.
 
-![Individual model visualizations for fBM showing trajectory density heatmap.\label{fig:model_fbm}](figures/figure_3_fbm_heatmap.png){ width=85% }
+Individual model visualizations for fBM showing trajectory density heatmap.\label{fig:model_fbm}{ width=85% }
 
-![Individual model visualizations for CIR showing trajectory density heatmap.\label{fig:model_cir}](figures/figure_3_cir_heatmap.png){ width=85% }
+Individual model visualizations for CIR showing trajectory density heatmap.\label{fig:model_cir}{ width=85% }
 
-![Individual model visualizations for Jump-Diffusion showing trajectory density heatmap.\label{fig:model_jump}](figures/figure_3_jump-diffusion_heatmap.png){ width=85% }
+Individual model visualizations for Jump-Diffusion showing trajectory density heatmap.\label{fig:model_jump}{ width=85% }
 
 ### Implementation Details
 
