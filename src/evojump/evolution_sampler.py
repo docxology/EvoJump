@@ -76,6 +76,10 @@ class PopulationModel:
         """
         Estimate heritability of a phenotype.
 
+        Parent-offspring regression uses rows with both measurements present.
+        It returns twice the single-parent slope, bounded to [0, 1], or NaN
+        if fewer than four pairs remain or the paired parents have no variation.
+
         Parameters:
             phenotype: Name of phenotype column
             method: Estimation method
@@ -90,13 +94,12 @@ class PopulationModel:
             # only runs when the frame carries explicit 'parent'/'offspring'
             # phenotype columns.
             if 'parent' in self.population_data.columns and 'offspring' in self.population_data.columns:
-                parent_values = self.population_data['parent'].dropna()
-                offspring_values = self.population_data['offspring'].dropna()
-                n = min(len(parent_values), len(offspring_values))
-                if n < 4:
+                pairs = self.population_data[['parent', 'offspring']].dropna()
+                if len(pairs) < 4 or pairs['parent'].nunique() < 2:
                     return np.nan
-                slope, _, _, _, _ = stats.linregress(
-                    parent_values.iloc[:n], offspring_values.iloc[:n])
+                # Columns containing pd.NA can retain object dtype after dropna.
+                parents, offspring = pairs.to_numpy(dtype=float).T
+                slope = stats.linregress(parents, offspring).slope
                 heritability = 2 * slope if slope > 0 else 0.0
                 return min(heritability, 1.0)  # Cap at 1.0
 

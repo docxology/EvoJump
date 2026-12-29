@@ -44,6 +44,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats, signal
 from scipy.signal import find_peaks
+from scipy.special import softmax
 from scipy.optimize import minimize_scalar
 import scipy.linalg as linalg
 from statsmodels.tsa.arima.model import ARIMA
@@ -389,6 +390,9 @@ class TimeSeriesAnalyzer:
         """
         Forecast future values.
 
+        Simple exponential smoothing starts at the first observation and
+        updates the level with alpha=0.3. Every horizon uses the final level.
+
         Parameters:
             forecast_steps: Number of steps to forecast
             method: Forecasting method
@@ -423,15 +427,8 @@ class TimeSeriesAnalyzer:
                     forecasts[col] = forecast_result.values
 
                 elif method == 'exponential_smoothing':
-                    # Simple exponential smoothing
-                    alpha = 0.3  # Smoothing parameter
-                    forecast_values = [series_data.iloc[-1]]  # Start with last value
-
-                    for _ in range(forecast_steps - 1):
-                        next_val = alpha * series_data.iloc[-1] + (1 - alpha) * forecast_values[-1]
-                        forecast_values.append(next_val)
-
-                    forecasts[col] = np.array(forecast_values)
+                    level = series_data.ewm(alpha=0.3, adjust=False).mean().iloc[-1]
+                    forecasts[col] = np.full(forecast_steps, level)
 
                 else:
                     forecasts[col] = np.full(forecast_steps, series_data.iloc[-1])
@@ -1176,6 +1173,9 @@ class BayesianAnalyzer:
         """
         Compare Bayesian models using BIC and AIC.
 
+        With equal prior model probabilities, the approximate posterior
+        probabilities are proportional to exp(-BIC / 2).
+
         Parameters:
             model1_likelihood: Log-likelihood of first model
             model2_likelihood: Log-likelihood of second model
@@ -1195,10 +1195,8 @@ class BayesianAnalyzer:
         aic1 = 2 * model1_complexity - 2 * model1_likelihood
         aic2 = 2 * model2_complexity - 2 * model2_likelihood
 
-        # Model probabilities (simplified)
-        delta_bic = bic2 - bic1
-        model1_prob = 1 / (1 + np.exp(delta_bic))
-        model2_prob = 1 - model1_prob
+        # Normalize log weights together to retain small probabilities.
+        model1_prob, model2_prob = softmax([-0.5 * bic1, -0.5 * bic2])
 
         return {
             'bic_model1': bic1,

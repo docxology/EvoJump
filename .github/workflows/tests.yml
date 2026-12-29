@@ -33,6 +33,7 @@ jobs:
       - name: Public-repository standard checks
         run: |
           python scripts/check_versioning.py --root .
+          python scripts/check_docs_links.py
           python scripts/build_api_docs.py --check
           python scripts/render_manuscript.py --root . --validate-only
           python scripts/check_compliance.py --root .

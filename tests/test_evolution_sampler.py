@@ -44,6 +44,27 @@ class TestPopulationModel:
 
         assert heritability == pytest.approx(0.6)
 
+    def test_estimate_heritability_keeps_families_together(self) -> None:
+        """The four complete families follow offspring = 0.3 * parent + 2."""
+        data = pd.DataFrame({
+            'parent': [10.0, pd.NA, 12.0, 16.0, 18.0, 20.0],
+            'offspring': [5.0, 9.0, 5.6, 6.8, np.nan, 8.0],
+            'other_trait': [np.nan] * 6,
+        })
+
+        model = evolution_sampler.PopulationModel(data)
+        assert model.estimate_heritability('phenotype') == pytest.approx(0.6)
+
+    def test_estimate_heritability_requires_paired_parent_variation(self) -> None:
+        """The only distinct parent lacks a corresponding offspring value."""
+        data = pd.DataFrame({
+            'parent': [10.0, 12.0, 10.0, 10.0, 10.0],
+            'offspring': [5.0, np.nan, 5.6, 6.2, 6.8],
+        })
+
+        model = evolution_sampler.PopulationModel(data)
+        assert np.isnan(model.estimate_heritability('phenotype'))
+
     def test_estimate_heritability_caps_at_one(self):
         """A regression slope implying h2 > 1 is capped at 1.0."""
         data = pd.DataFrame({
@@ -56,11 +77,11 @@ class TestPopulationModel:
 
         assert heritability == 1.0
 
-    def test_estimate_heritability_requires_four_pairs(self):
-        """Fewer than four paired observations cannot support the regression."""
+    def test_estimate_heritability_requires_four_pairs(self) -> None:
+        """Each column has four values, but only three families are complete."""
         data = pd.DataFrame({
-            'parent': [10.0, 12.0, 14.0],
-            'offspring': [5.0, 5.6, 6.2],
+            'parent': [10.0, 12.0, 14.0, np.nan, 18.0],
+            'offspring': [5.0, 5.6, 6.2, 6.8, np.nan],
         })
 
         model = evolution_sampler.PopulationModel(data)
