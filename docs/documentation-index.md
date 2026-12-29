@@ -37,7 +37,6 @@ Python toolkit for simulating stochastic trajectories and examining their distri
 | [`contributing.md`](contributing.md) | repository documentation |
 | [`manuscript/00_abstract.md`](manuscript/00_abstract.md) | repository documentation |
 | [`manuscript/01_background.md`](manuscript/01_background.md) | repository documentation |
-| [`manuscript/01_introduction.md`](manuscript/01_introduction.md) | repository documentation |
 | [`manuscript/02_methods.md`](manuscript/02_methods.md) | repository documentation |
 | [`manuscript/03_results.md`](manuscript/03_results.md) | repository documentation |
 | [`manuscript/04_discussion.md`](manuscript/04_discussion.md) | repository documentation |

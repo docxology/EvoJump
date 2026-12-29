@@ -141,21 +141,25 @@ class TestTimeSeriesAnalyzer:
         assert np.isfinite(forecasts['phenotype1']).all()
         assert (forecasts['phenotype1'] > 28.0).all()
 
-    def test_forecast_exponential_smoothing(self):
-        """Test exponential smoothing forecasting."""
+    @pytest.mark.parametrize("steps", [0, 1, 3])
+    def test_forecast_exponential_smoothing(self, steps: int) -> None:
+        """Series ending at the same value retain different smoothed levels."""
         data = pd.DataFrame({
             'time': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-            'phenotype1': [10, 12, 14, 16, 18, 20, 22, 24, 26, 28]
+            'rising': [10, 12, 14, 16, 18, 20, 22, 24, 26, 28],
+            'constant': [28] * 10,
         })
 
         analyzer = analytics_engine.TimeSeriesAnalyzer(data, 'time')
-        forecasts = analyzer.forecast(forecast_steps=3, method='exponential_smoothing')
+        forecasts = analyzer.forecast(
+            forecast_steps=steps, method='exponential_smoothing'
+        )
 
-        assert 'phenotype1' in forecasts
-        assert len(forecasts['phenotype1']) == 3
-        # alpha=0.3 smoothing anchored at the last value of a flat tail: every
-        # step equals alpha*28 + (1-alpha)*28 = 28
-        assert (forecasts['phenotype1'] == 28.0).all()
+        # Each two-unit increase leaves a lag that decays by 0.7 per step.
+        level = 28 - 2 * sum(0.7**lag for lag in range(1, 10))
+        assert forecasts['rising'].shape == forecasts['constant'].shape == (steps,)
+        np.testing.assert_allclose(forecasts['rising'], [level] * steps)
+        np.testing.assert_allclose(forecasts['constant'], [28.0] * steps)
 
 
 class TestMultivariateAnalyzer:
@@ -446,8 +450,8 @@ class TestBayesianAnalyzer:
         assert '90%' in result.credible_intervals
         assert isinstance(result.convergence_diagnostics, dict)
 
-    def test_bayesian_model_comparison(self):
-        """Test Bayesian model comparison."""
+    def test_bayesian_model_comparison(self) -> None:
+        """Equal prior odds give normalized BIC weights to the two models."""
         analyzer = analytics_engine.BayesianAnalyzer(pd.DataFrame({'x': [1, 2, 3]}))
 
         comparison = analyzer.bayesian_model_comparison(
@@ -457,10 +461,43 @@ class TestBayesianAnalyzer:
             model2_complexity=3
         )
 
-        assert isinstance(comparison, dict)
-        assert 'bic_model1' in comparison
-        assert 'bic_model2' in comparison
-        assert 'preferred_model' in comparison
+        bic1 = 20 + 2 * np.log(3)
+        bic2 = 24 + 3 * np.log(3)
+        assert comparison['bic_model1'] == pytest.approx(bic1)
+        assert comparison['bic_model2'] == pytest.approx(bic2)
+        assert comparison['aic_model1'] == 24
+        assert comparison['aic_model2'] == 30
+        assert comparison['preferred_model'] == 'model1'
+        weights = np.exp(-0.5 * np.array([bic1, bic2]))
+        np.testing.assert_allclose(
+            [comparison['model1_probability'], comparison['model2_probability']],
+            weights / weights.sum(),
+        )
+
+    @pytest.mark.parametrize(
+        "ll1, ll2, expected",
+        [
+            (-1000.0, -1000.0, (0.5, 0.5)),
+            (-10.0, -60.0, (1.0, np.exp(-50.0))),
+            (-1010.0, -10.0, (0.0, 1.0)),
+            (-10.0, -1010.0, (1.0, 0.0)),
+        ],
+    )
+    def test_bayesian_model_comparison_equal_complexity(
+        self, ll1: float, ll2: float, expected: tuple[float, float]
+    ) -> None:
+        """Ties and large likelihood gaps preserve both weights without overflow."""
+        analyzer = analytics_engine.BayesianAnalyzer(pd.DataFrame({'x': [1, 2, 3]}))
+        with np.errstate(over="raise"):
+            result = analyzer.bayesian_model_comparison(ll1, ll2, 2, 2)
+
+        np.testing.assert_allclose(
+            [result['model1_probability'], result['model2_probability']],
+            expected,
+            atol=0,
+        )
+        if ll1 != ll2:
+            assert result['preferred_model'] == ('model1' if ll1 > ll2 else 'model2')
 
 
 class TestNetworkAnalyzer:
