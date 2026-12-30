@@ -23,6 +23,7 @@ Features demonstrated:
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import networkx as nx
 from pathlib import Path
 import logging
 from matplotlib.animation import FuncAnimation
@@ -425,7 +426,7 @@ def create_advanced_animation_demo(engine: AnalyticsEngine,
                            alpha=0.7, node_color='lightblue', with_labels=True)
                     axes.set_title(f'Correlation Network (threshold: {threshold:.2f})')
                     axes.axis('off')
-                except:
+                except Exception:
                     axes.text(0.5, 0.5, f'Building network...\nThreshold: {threshold:.2f}',
                              ha='center', va='center', transform=axes.transAxes, fontsize=12)
 
