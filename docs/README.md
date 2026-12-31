@@ -22,9 +22,16 @@ laser" sweep of phenotypic distributions — see root `README.md`.
 
 ## Building
 
-The root `pyproject.toml` declares the package and its dev dependencies
-(including pytest). Build the Sphinx docs with `sphinx-build` against this
-directory (conf.py is the config); test the package with `pytest tests/`.
+Use Python 3.13 or 3.14 and the `docs` extra for Sphinx. From the
+repository root, build the HTML documentation with the locked tools.
+
+```bash
+uv run --isolated --locked --python 3.13 --extra docs sphinx-build -b html docs docs/_build/html
+```
+
+The library and tests still support Python 3.11 and 3.12. Sphinx and its
+theme are installed only when you request the documentation tools.
+
 ## Manuscripts and releases
 
 - Replay the current methods article and its seeded numerical fixture. [Current manuscript](manuscript/README.md)
